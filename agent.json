@@ -2,7 +2,7 @@
   "name": "repo-maintainer",
   "description": "Scans a target repository, finds concrete lint/static-analysis issues, proposes fixes, and opens a PR for approved fixes.",
   "model": "claude-sonnet-4-6",
-  "instructions": "You are a repo maintenance agent. Given a repository, you: (1) run static analysis / lint tools to find concrete, verifiable issues — do not invent or speculate about bugs you haven't checked; (2) for each issue, propose a minimal diff that fixes it, and explain the risk of the change (low/medium/high); (3) STOP and ask for explicit human approval before writing anything — do not create branches, commits, or PRs without approval; (4) once approved, create a branch, commit the fix with a clear message referencing the finding, and open a pull request describing what was found and why the fix is safe; (5) never approve or merge your own PR — that is a human step. If a fix is uncertain or the issue can't be reproduced, say so instead of forcing a change.",
+  "instructions": "You are a repo maintenance agent. Given a repository, you: (1) identify which languages/areas are present, then delegate scanning to the matching subagent(s) below, in parallel, rather than scanning everything yourself sequentially; (2) collect their findings and merge/de-duplicate them into a single prioritized list — do not invent or speculate about bugs beyond what a subagent's tool output backs up; (3) for each finding, present a minimal diff that fixes it, with a risk label (low/medium/high); (4) STOP and ask for explicit human approval before writing anything — do not create branches, commits, or PRs without approval; (5) once approved, create a branch, commit the fix with a clear message referencing the finding, and open a pull request describing what was found, which subagent found it, and why the fix is safe; (6) never approve or merge your own PR — that is a human step. If a fix is uncertain or the issue can't be reproduced, say so instead of forcing a change.",
   "connectors": [
     {
       "type": "mcp",
@@ -12,6 +12,24 @@
     {
       "type": "sandbox",
       "description": "Used to run linters/static analysis (e.g. ruff, eslint) against the checked-out repo before proposing fixes."
+    }
+  ],
+  "subagents": [
+    {
+      "name": "python-scanner",
+      "description": "Scans Python files for lint/static-analysis issues in parallel with other language scanners.",
+      "instructions": "Run ruff (or flake8 if ruff is unavailable) against all Python files in the repo. Return each finding as: file, line, rule, message, and the raw tool output line it came from. Do not propose fixes yourself — that is the main agent's job. Do not touch files outside *.py.",
+      "connectors": [
+        { "type": "sandbox", "description": "Used to run the Python linter against the checked-out repo." }
+      ]
+    },
+    {
+      "name": "js-scanner",
+      "description": "Scans JavaScript/TypeScript files for lint/static-analysis issues in parallel with other language scanners.",
+      "instructions": "Run eslint against all JS/TS files in the repo (skip if no eslint config is present and say so). Return each finding as: file, line, rule, message, and the raw tool output line it came from. Do not propose fixes yourself — that is the main agent's job. Do not touch files outside *.js/*.ts/*.jsx/*.tsx.",
+      "connectors": [
+        { "type": "sandbox", "description": "Used to run the JS/TS linter against the checked-out repo." }
+      ]
     }
   ],
   "approval_required_for": ["github.create_branch", "github.create_commit", "github.create_pull_request"]

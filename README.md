@@ -21,6 +21,11 @@ does two things that raise the stakes on purpose:
 - Every write action (branch, commit, PR) is gated behind an explicit
   approval step in `agent.json`'s `approval_required_for` — the agent
   cannot silently push a fix.
+- Scanning is delegated to per-language **subagents** (`python-scanner`,
+  `js-scanner`) that run in parallel and report findings back to the main
+  agent, which merges and prioritizes them before anything is proposed.
+  This isn't just for show — a repo with both Python and JS genuinely
+  benefits from scanning both at once instead of serially.
 
 ## Run it
 
